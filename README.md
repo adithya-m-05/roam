@@ -144,4 +144,4 @@ git push -u origin main
 
 ## License
 
-Add your preferred license (e.g., MIT) in a `LICENSE` file if you plan to open-source this project.
+This project is licensed under the [MIT License](LICENSE).
