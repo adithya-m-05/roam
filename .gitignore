@@ -1,0 +1,71 @@
+# Built application files
+*.apk
+*.aar
+*.ap_
+*.aab
+
+# Files for the ART/Dalvik VM
+*.dex
+
+# Java / Kotlin class files
+*.class
+.kotlin/
+
+# Generated files
+bin/
+gen/
+out/
+release/
+build/
+*/build/
+
+# Gradle files
+.gradle/
+build/
+
+# Local configuration file (sdk path, etc)
+local.properties
+
+# Keystore & signing credentials (NEVER commit!)
+*.jks
+*.keystore
+*.pepk
+keystore.properties
+signing.properties
+
+# ProGuard / R8 mapping files
+mapping.txt
+
+# Log files
+*.log
+
+# Android Studio / IntelliJ IDEA
+*.iml
+.idea/caches/
+.idea/libraries/
+.idea/modules.xml
+.idea/workspace.xml
+.idea/navEditor.xml
+.idea/assetWizardSettings.xml
+.idea/deploymentTargetSelector.xml
+.idea/deviceManager.xml
+.idea/compiler.xml
+.idea/misc.xml
+.idea/vcs.xml
+.idea/kotlinc.xml
+.idea/migrations.xml
+.idea/*.xml
+!.idea/codeStyles/
+
+# External native build & captures
+.externalNativeBuild/
+.cxx/
+captures/
+*.hprof
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp

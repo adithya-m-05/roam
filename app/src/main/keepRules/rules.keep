@@ -1,0 +1,10 @@
+# Add project specific R8 rules here.
+# AGP will combine all keep rule files in src/main/keepRules to pass to R8
+
+# osmdroid uses reflection for tile sources and configuration
+-keep class org.osmdroid.** { *; }
+-dontwarn org.osmdroid.**
+
+# Room entities and database implementations
+-keep class * extends androidx.room.RoomDatabase
+-keep @androidx.room.Entity class * { *; }

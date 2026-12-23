@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- All artwork strictly within the 66% adaptive safe zone (x/y: 23..85, center 54,54) -->
+
+    <!-- Soft ambient glow beneath the glass emblem -->
+    <path android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="52"
+                android:gradientRadius="31">
+                <item android:offset="0.0" android:color="#402DD4BF" />
+                <item android:offset="0.65" android:color="#162DD4BF" />
+                <item android:offset="1.0" android:color="#00000000" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Translucent obsidian glass circular emblem (centered at 54,54; spans 28.5..79.5) -->
+    <path android:pathData="M54,28.5 A25.5,25.5 0 1,1 53.99,28.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="32"
+                android:startY="30"
+                android:endX="76"
+                android:endY="78">
+                <item android:offset="0.0" android:color="#2EFFFFFF" />
+                <item android:offset="0.45" android:color="#14FFFFFF" />
+                <item android:offset="1.0" android:color="#0AFFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Specular 1dp glass border ring -->
+    <path
+        android:pathData="M54,28.5 A25.5,25.5 0 1,1 53.99,28.5 Z"
+        android:fillColor="#00000000"
+        android:strokeWidth="1.2">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="32"
+                android:startY="30"
+                android:endX="76"
+                android:endY="78">
+                <item android:offset="0.0" android:color="#88FFFFFF" />
+                <item android:offset="0.5" android:color="#282DD4BF" />
+                <item android:offset="1.0" android:color="#18FFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Minimal map-pin silhouette fused around the compass dial -->
+    <path
+        android:pathData="M54,33 C44.2,33 36.5,40.4 36.5,49.8 C36.5,60.8 49.4,71.4 53.1,74.4 C53.6,74.8 54.4,74.8 54.9,74.4 C58.6,71.4 71.5,60.8 71.5,49.8 C71.5,40.4 63.8,33 54,33 Z"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="40"
+                android:startY="34"
+                android:endX="68"
+                android:endY="74">
+                <item android:offset="0.0" android:color="#E6101824" />
+                <item android:offset="1.0" android:color="#E6090C12" />
+            </gradient>
+        </aapt:attr>
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="38"
+                android:startY="34"
+                android:endX="70"
+                android:endY="74">
+                <item android:offset="0.0" android:color="#CCFFFFFF" />
+                <item android:offset="0.52" android:color="#992DD4BF" />
+                <item android:offset="1.0" android:color="#AAF59E0B" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle stylized glowing path arc inside pin -->
+    <path
+        android:pathData="M43.5,58.5 Q51,55.5 54,50"
+        android:fillColor="#00000000"
+        android:strokeWidth="1.15"
+        android:strokeColor="#662DD4BF"
+        android:strokeLineCap="round" />
+
+    <!-- Compass needle: North-East crisp frosted-white blade -->
+    <path
+        android:pathData="M62.6,41.4 L56.8,52.8 L51.2,47.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="62.6"
+                android:startY="41.4"
+                android:endX="51.2"
+                android:endY="52.8">
+                <item android:offset="0.0" android:color="#FFFFFFFF" />
+                <item android:offset="1.0" android:color="#FFD7E5EA" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Compass needle: South-West luminous teal blade -->
+    <path
+        android:pathData="M45.4,58.6 L51.2,47.2 L56.8,52.8 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="45.4"
+                android:startY="58.6"
+                android:endX="56.8"
+                android:endY="47.2">
+                <item android:offset="0.0" android:color="#FF2DD4BF" />
+                <item android:offset="1.0" android:color="#FF149E91" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Fine center divider crease along the compass needle -->
+    <path
+        android:pathData="M51.2,47.2 L56.8,52.8"
+        android:strokeWidth="0.6"
+        android:strokeColor="#55090B0E" />
+
+    <!-- Warm amber glowing compass pivot center -->
+    <path
+        android:pathData="M54,47.2 A2.8,2.8 0 1,1 53.99,47.2 Z"
+        android:fillColor="#FFF59E0B" />
+    <path
+        android:pathData="M54,48.5 A1.5,1.5 0 1,1 53.99,48.5 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>
