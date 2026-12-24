@@ -9,7 +9,17 @@
 - **Local-First & Private:** Zero accounts, zero cloud sync, zero ads. Every journey's media is stored strictly inside app-specific scoped storage (`getExternalFilesDir(null)/journeys/{journeyId}/`).
 - **Editorial Darkroom UI:** Warm-neutral obsidian canvas (`#0A0B0D`), warm bone-white typography (`#F3EFE8`), serif display headlines paired with crisp sans-serif tabular metadata, hairline smoked-glass surfaces, and muted sage/champagne accents so *your photos* stay the focus.
 - **Fluid 120Hz Motion:** Requests the display's highest native-resolution refresh rate (120Hz/144Hz) in `MainActivity`, powered by a unified iOS-inspired spring physics system (`RoamMotion`) — right-edge push/pop parallax navigation, expanding dock pill labels, animated filter underlines, and Photos-style spring swipe-to-dismiss in the Lightbox.
-- **Custom Adaptive & Monochrome Icon:** Minimalist obsidian-glass compass/pin emblem with full Android 14 themed-icon (`<monochrome>`) support and multi-density fallbacks (`mdpi`–`xxxhdpi`).
+- **Custom Adaptive & Monochrome Icon:** Minimalist matte charcoal & warm bone-ivory precision compass icon with full Android 14 themed-icon (`<monochrome>`) support and multi-density fallbacks (`mdpi`–`xxxhdpi`).
+
+---
+
+## Screenshots
+
+| Journeys Hub | Journey Folder | Dark Map | Satellite View | Collections |
+|:---:|:---:|:---:|:---:|:---:|
+| ![Journeys Hub](docs/screenshots/home.jpg) | ![Journey Folder](docs/screenshots/journey-detail.jpg) | ![Dark Map](docs/screenshots/map-dark.jpg) | ![Satellite View](docs/screenshots/map-satellite.jpg) | ![Collections](docs/screenshots/collections.jpg) |
+
+> *Screenshots captured on Pixel 9 emulator (Android 14+ aesthetic) using demo travel entries.*
 
 ---
 
