@@ -6,71 +6,18 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Deep obsidian base -->
+    <!-- Matte darkroom charcoal surface (no neon blobs or radial glows) -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:type="linear"
-                android:startX="0"
+                android:startX="54"
                 android:startY="0"
-                android:endX="108"
+                android:endX="54"
                 android:endY="108">
-                <item android:offset="0.0" android:color="#FF0E131B" />
-                <item android:offset="0.55" android:color="#FF090B0E" />
-                <item android:offset="1.0" android:color="#FF06080B" />
+                <item android:offset="0.0" android:color="#FF161618" />
+                <item android:offset="1.0" android:color="#FF0C0C0E" />
             </gradient>
         </aapt:attr>
     </path>
-
-    <!-- Upper-left muted teal radial glow -->
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="radial"
-                android:centerX="30"
-                android:centerY="26"
-                android:gradientRadius="62">
-                <item android:offset="0.0" android:color="#88145C5E" />
-                <item android:offset="0.55" android:color="#300F3D42" />
-                <item android:offset="1.0" android:color="#00090B0E" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Right slate-blue radial glow -->
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="radial"
-                android:centerX="84"
-                android:centerY="46"
-                android:gradientRadius="56">
-                <item android:offset="0.0" android:color="#801A345E" />
-                <item android:offset="0.6" android:color="#28142645" />
-                <item android:offset="1.0" android:color="#00090B0E" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Lower-left subtle warm amber accent glow -->
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="radial"
-                android:centerX="42"
-                android:centerY="84"
-                android:gradientRadius="48">
-                <item android:offset="0.0" android:color="#66693B17" />
-                <item android:offset="0.6" android:color="#224D2B10" />
-                <item android:offset="1.0" android:color="#00090B0E" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Subtle circular atmospheric halo behind emblem -->
-    <path
-        android:pathData="M54,20 A34,34 0 1,1 53.99,20 Z"
-        android:fillColor="#00000000"
-        android:strokeWidth="0.6"
-        android:strokeColor="#14FFFFFF" />
 </vector>

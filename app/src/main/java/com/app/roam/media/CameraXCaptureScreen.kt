@@ -1,6 +1,7 @@
 package com.app.roam.media
 
 import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
@@ -106,6 +107,8 @@ fun CameraXCaptureScreen(
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    BackHandler(onBack = onClose)
 
     fun bindCamera(view: PreviewView) {
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)

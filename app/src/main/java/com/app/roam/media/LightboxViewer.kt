@@ -2,17 +2,22 @@ package com.app.roam.media
 
 import android.net.Uri
 import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import com.app.roam.ui.theme.RoamMotion
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,6 +125,20 @@ fun LightboxViewer(
     val backdropAlpha = (1f - dismissProgress * 0.85f).coerceIn(0.15f, 1f)
     val dismissScale = (1f - dismissProgress * 0.20f).coerceIn(0.80f, 1f)
     val currentItem = mediaItems.getOrNull(pagerState.currentPage) ?: mediaItems.first()
+
+    // Reset tracked zoom when swiping between pages so paging never stays locked
+    LaunchedEffect(pagerState.currentPage) {
+        currentScale = 1f
+    }
+
+    // Intercept system Back so pressing Back steps back ONE level to the Journey folder
+    BackHandler {
+        when {
+            pendingDeleteItem != null -> pendingDeleteItem = null
+            editingCaptionItem != null -> editingCaptionItem = null
+            else -> onDismiss()
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -434,19 +453,48 @@ private fun ZoomablePhotoPage(
                 )
             }
             .pointerInput(filePath) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    val nextScale = (scale.value * zoom).coerceIn(1f, 4.5f)
-                    onScaleChanged(nextScale)
-                    scope.launch {
-                        scale.snapTo(nextScale)
-                        if (nextScale > 1.01f) {
-                            val maxX = (size.width * (nextScale - 1f)) / 2f
-                            val maxY = (size.height * (nextScale - 1f)) / 2f
-                            offsetX.snapTo((offsetX.value + pan.x).coerceIn(-maxX, maxX))
-                            offsetY.snapTo((offsetY.value + pan.y).coerceIn(-maxY, maxY))
-                        } else {
+                // Custom gesture handler: only consumes events during pinch-zoom (2+ fingers)
+                // or when already zoomed in, so single-finger horizontal swipes cleanly pass
+                // through to HorizontalPager and vertical drags trigger swipe-to-dismiss.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        val pointerCount = event.changes.count { it.pressed }
+                        val isZooming = pointerCount >= 2
+                        val isZoomedIn = scale.value > 1.02f
+
+                        if (isZooming || isZoomedIn) {
+                            val zoomChange = event.calculateZoom()
+                            val panChange = event.calculatePan()
+                            val nextScale = (scale.value * zoomChange).coerceIn(1f, 4.5f)
+                            onScaleChanged(nextScale)
+
+                            scope.launch {
+                                scale.snapTo(nextScale)
+                                if (nextScale > 1.01f) {
+                                    val maxX = (size.width * (nextScale - 1f)) / 2f
+                                    val maxY = (size.height * (nextScale - 1f)) / 2f
+                                    offsetX.snapTo((offsetX.value + panChange.x).coerceIn(-maxX, maxX))
+                                    offsetY.snapTo((offsetY.value + panChange.y).coerceIn(-maxY, maxY))
+                                } else {
+                                    launch { offsetX.animateTo(0f, RoamMotion.FloatSnappy) }
+                                    launch { offsetY.animateTo(0f, RoamMotion.FloatSnappy) }
+                                }
+                            }
+
+                            if (isZooming || abs(panChange.x) > 0f || abs(panChange.y) > 0f) {
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+
+                    if (scale.value <= 1.02f) {
+                        onScaleChanged(1f)
+                        scope.launch {
                             launch { offsetX.animateTo(0f, RoamMotion.FloatSnappy) }
                             launch { offsetY.animateTo(0f, RoamMotion.FloatSnappy) }
+                            if (scale.value != 1f) scale.animateTo(1f, RoamMotion.FloatSnappy)
                         }
                     }
                 }

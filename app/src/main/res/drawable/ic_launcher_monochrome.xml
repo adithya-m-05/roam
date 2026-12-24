@@ -5,26 +5,36 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Clean single-color Android 14 themed icon silhouette (66% safe zone) -->
-    <!-- Outer map-pin outline -->
+    <!-- Minimal single-color Android 14 themed icon (66% safe zone) -->
     <path
+        android:pathData="M54,30 A24,24 0 1,1 53.99,30 Z"
         android:fillColor="#00000000"
-        android:pathData="M54,32 C43.5,32 35.5,39.9 35.5,49.8 C35.5,61.6 49.2,72.7 53,75.8 C53.6,76.3 54.4,76.3 55,75.8 C58.8,72.7 72.5,61.6 72.5,49.8 C72.5,39.9 64.5,32 54,32 Z"
+        android:strokeWidth="2.8"
+        android:strokeColor="#FFFFFFFF" />
+
+    <!-- Cardinal ticks -->
+    <path
+        android:pathData="M54,30 L54,34.8 M54,73.2 L54,78 M30,54 L34.8,54 M73.2,54 L78,54"
+        android:fillColor="#00000000"
+        android:strokeWidth="2.0"
         android:strokeColor="#FFFFFFFF"
-        android:strokeLineJoin="round"
-        android:strokeWidth="3.2" />
+        android:strokeLineCap="round" />
 
-    <!-- Crisp diamond compass needle centered inside pin -->
+    <!-- Solid NE blade -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M62.8,41.2 L56.8,52.8 L51.2,47.2 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillAlpha="0.65"
-        android:pathData="M45.2,58.8 L51.2,47.2 L56.8,52.8 Z" />
+        android:pathData="M64.2,42.8 L57.6,56.8 L50.4,51.2 Z"
+        android:fillColor="#FFFFFFFF" />
 
-    <!-- Tiny subtle ring around center -->
+    <!-- Hollow SW blade (distinct direction without gradients) -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M54,48.2 A1.8,1.8 0 1,1 53.99,48.2 Z" />
+        android:pathData="M43.8,65.2 L50.4,51.2 L57.6,56.8 Z"
+        android:fillColor="#00000000"
+        android:strokeWidth="1.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineJoin="round" />
+
+    <!-- Pivot dot -->
+    <path
+        android:pathData="M54,52.0 A2.0,2.0 0 1,1 53.99,52.0 Z"
+        android:fillColor="#FFFFFFFF" />
 </vector>
