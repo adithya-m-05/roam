@@ -54,6 +54,8 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadForOffline
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.LocationOn
@@ -98,6 +100,11 @@ import com.app.roam.data.model.JournalNote
 import com.app.roam.data.model.Journey
 import com.app.roam.data.model.MediaItem
 import com.app.roam.data.model.MediaType
+import com.app.roam.data.model.roamMediaExists
+import com.app.roam.data.model.toMediaModel
+import com.app.roam.data.model.toRoamMediaModel
+import com.app.roam.ui.theme.LocalRoamPalette
+import com.app.roam.ui.theme.LocalRoamSettings
 import com.app.roam.media.CameraXCaptureScreen
 import com.app.roam.media.LightboxViewer
 import com.app.roam.media.LocationHelper
@@ -139,6 +146,8 @@ fun JourneyDetailScreen(
     onOpenOnMap: (String) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val palette = LocalRoamPalette.current
+    val settings = LocalRoamSettings.current
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
@@ -293,8 +302,9 @@ fun JourneyDetailScreen(
                                 }
                             }
                         } else {
-                            // 2-column responsive staggered rows inside LazyColumn
-                            val rows = state.mediaItems.chunked(2)
+                            // Responsive 2-col or 3-col staggered rows inside LazyColumn
+                            val colCount = settings.gridDensity.columns
+                            val rows = state.mediaItems.chunked(colCount)
                             itemsIndexed(rows, key = { idx, pair -> "row_${pair.first().id}_$idx" }) { rowIdx, rowItems ->
                                 Row(
                                     modifier = Modifier
@@ -304,12 +314,13 @@ fun JourneyDetailScreen(
                                             placementSpec = RoamMotion.OffsetSmooth,
                                             fadeOutSpec = RoamMotion.FloatSnappy
                                         )
-                                        .padding(horizontal = 16.dp, vertical = 5.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(if (colCount == 3) 7.dp else 10.dp)
                                 ) {
                                     rowItems.forEachIndexed { colIdx, item ->
-                                        val globalIndex = rowIdx * 2 + colIdx
+                                        val globalIndex = rowIdx * colCount + colIdx
                                         val cardHeight = when {
+                                            colCount == 3 -> if ((rowIdx + colIdx) % 3 == 0) 142.dp else 124.dp
                                             rowItems.size == 1 -> 240.dp
                                             (rowIdx + colIdx) % 2 == 0 -> 212.dp
                                             else -> 178.dp
@@ -319,6 +330,7 @@ fun JourneyDetailScreen(
                                             isCover = journey.coverPhotoPath == item.filePath,
                                             isSelectionMode = isSelectionMode,
                                             isSelected = item.id in selectedMediaIds,
+                                            showLinkedBadge = settings.showLinkedBadge,
                                             height = cardHeight,
                                             modifier = Modifier.weight(1f),
                                             onClick = {
@@ -342,7 +354,7 @@ fun JourneyDetailScreen(
                                             }
                                         )
                                     }
-                                    if (rowItems.size == 1) {
+                                    repeat(colCount - rowItems.size) {
                                         Spacer(Modifier.weight(1f))
                                     }
                                 }
@@ -676,11 +688,14 @@ fun JourneyDetailScreen(
                 label = "detail_bottom_dock"
             ) { selecting ->
                 if (selecting) {
+                    val chosen = state.mediaItems.filter { it.id in selectedMediaIds }
+                    val hasReferenced = chosen.any { it.isReferenced }
                     Row(
                         modifier = Modifier
                             .glassSurface(
                                 shape = CircleShape,
-                                fillColor = Color(0xE60E1014),
+                                fillColor = palette.dockFill,
+                                tint = palette.borderTint,
                                 borderTopAlpha = 0.24f,
                                 borderBottomAlpha = 0.06f
                             )
@@ -688,28 +703,56 @@ fun JourneyDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        GlassActionButton(
-                            label = "Save to Gallery",
-                            icon = Icons.Rounded.Download,
-                            accentColor = BoneWhite,
-                            isPrimary = true,
-                            enabled = !state.isSavingToGallery,
-                            onClick = {
-                                val chosen = state.mediaItems.filter { it.id in selectedMediaIds }
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                viewModel.saveMediaToGallery(chosen) {
-                                    selectedMediaIds = emptySet()
+                        if (hasReferenced) {
+                            GlassActionButton(
+                                label = "Copy Here",
+                                icon = Icons.Rounded.DownloadForOffline,
+                                accentColor = palette.primaryButtonBg,
+                                isPrimary = true,
+                                enabled = !state.isSavingToGallery,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.saveCopyInApp(chosen) {
+                                        selectedMediaIds = emptySet()
+                                    }
+                                },
+                                height = 46.dp
+                            )
+                            GlassIconButton(
+                                icon = Icons.Rounded.Download,
+                                contentDescription = "Save to Gallery",
+                                size = 46.dp,
+                                fillColor = palette.glassFillStrong,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.saveMediaToGallery(chosen) {
+                                        selectedMediaIds = emptySet()
+                                    }
                                 }
-                            },
-                            height = 48.dp
-                        )
-                        GlassActionButton(
-                            label = "Delete",
+                            )
+                        } else {
+                            GlassActionButton(
+                                label = "Save to Gallery",
+                                icon = Icons.Rounded.Download,
+                                accentColor = palette.primaryButtonBg,
+                                isPrimary = true,
+                                enabled = !state.isSavingToGallery,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.saveMediaToGallery(chosen) {
+                                        selectedMediaIds = emptySet()
+                                    }
+                                },
+                                height = 48.dp
+                            )
+                        }
+                        GlassIconButton(
                             icon = Icons.Rounded.DeleteOutline,
-                            accentColor = AccentDanger,
-                            isPrimary = false,
-                            onClick = { showDeleteSelectedDialog = true },
-                            height = 48.dp
+                            contentDescription = "Delete selected",
+                            tint = palette.danger,
+                            size = 46.dp,
+                            fillColor = palette.glassFillStrong,
+                            onClick = { showDeleteSelectedDialog = true }
                         )
                     }
                 } else {
@@ -780,6 +823,7 @@ fun JourneyDetailScreen(
                 initialIndex = index.coerceIn(0, state.mediaItems.lastIndex),
                 currentCoverPath = journey?.coverPhotoPath,
                 onSetCover = { item -> viewModel.setCoverPhoto(item) },
+                onSaveCopyInApp = { item -> viewModel.saveCopyInApp(listOf(item)) },
                 onUpdateCaption = { item, caption -> viewModel.updateCaption(item, caption) },
                 onDelete = { item ->
                     viewModel.deleteMedia(item)
@@ -883,7 +927,9 @@ private fun JourneyCoverHeader(
     statusTop: androidx.compose.ui.unit.Dp
 ) {
     val context = LocalContext.current
-    val coverFile = journey.coverPhotoPath?.let { File(it) }?.takeIf { it.exists() }
+    val coverModel = remember(journey.coverPhotoPath) {
+        journey.coverPhotoPath?.takeIf { it.roamMediaExists() }?.toRoamMediaModel()
+    }
     val headerHeight = 290.dp + statusTop
 
     Box(
@@ -893,10 +939,10 @@ private fun JourneyCoverHeader(
             .clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
             .background(ObsidianElevated)
     ) {
-        if (coverFile != null) {
+        if (coverModel != null) {
             AsyncImage(
                 model = ImageRequest.Builder(context)
-                    .data(coverFile)
+                    .data(coverModel)
                     .crossfade(true)
                     .build(),
                 contentDescription = journey.title,
@@ -1029,6 +1075,7 @@ private fun MediaGridTile(
     isCover: Boolean,
     isSelectionMode: Boolean,
     isSelected: Boolean,
+    showLinkedBadge: Boolean,
     height: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -1043,7 +1090,7 @@ private fun MediaGridTile(
     )
     val imageRequest = remember(item.filePath, item.type) {
         ImageRequest.Builder(context)
-            .data(File(item.filePath))
+            .data(item.toMediaModel())
             .crossfade(true)
             .apply {
                 if (item.type == MediaType.VIDEO) {
@@ -1147,6 +1194,28 @@ private fun MediaGridTile(
                     contentDescription = "Video",
                     tint = TextPrimary,
                     modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+
+        if (item.isReferenced && showLinkedBadge && !isSelectionMode) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .size(24.dp)
+                    .glassSurface(
+                        shape = CircleShape,
+                        fillColor = Color(0xAA090B0E),
+                        tint = BoneWhite
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Link,
+                    contentDescription = "Referenced from Gallery",
+                    tint = BoneWhite,
+                    modifier = Modifier.size(13.dp)
                 )
             }
         }
@@ -1339,7 +1408,11 @@ private fun JourneyDetailsSection(
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Text(
-                        text = formatCoordinates(journey.latitude, journey.longitude),
+                        text = formatCoordinates(
+                            journey.latitude,
+                            journey.longitude,
+                            LocalRoamSettings.current.coordinateFormat
+                        ),
                         style = MaterialTheme.typography.labelMedium.tabular(),
                         color = accent
                     )

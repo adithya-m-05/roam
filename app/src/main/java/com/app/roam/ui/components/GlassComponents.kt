@@ -3,16 +3,12 @@ package com.app.roam.ui.components
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import com.app.roam.ui.theme.RoamMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
@@ -64,24 +61,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.app.roam.ui.theme.AccentTeal
-import com.app.roam.ui.theme.GlassBorderBottom
-import com.app.roam.ui.theme.GlassBorderMid
-import com.app.roam.ui.theme.GlassBorderTop
-import com.app.roam.ui.theme.GlassFill
-import com.app.roam.ui.theme.GlassFillDark
-import com.app.roam.ui.theme.GlassFillStrong
-import com.app.roam.ui.theme.ObsidianBase
-import com.app.roam.ui.theme.TextPrimary
-import com.app.roam.ui.theme.TextSecondary
+import com.app.roam.ui.theme.LocalHapticsEnabled
+import com.app.roam.ui.theme.LocalRoamPalette
+import com.app.roam.ui.theme.RoamMotion
 
-/**
- * Diagonal 1dp specular hairline gradient border (White 22% top-left -> White 4% bottom-right).
- */
 fun glassBorderBrush(
-    topAlpha: Float = 0.22f,
-    midAlpha: Float = 0.08f,
-    bottomAlpha: Float = 0.04f,
+    topAlpha: Float = 0.16f,
+    midAlpha: Float = 0.07f,
+    bottomAlpha: Float = 0.03f,
     tint: Color = Color.White
 ): Brush = Brush.linearGradient(
     colors = listOf(
@@ -93,13 +80,9 @@ fun glassBorderBrush(
     end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
 )
 
-/**
- * Core frosted glass modifier with translucent fill, subtle specular sheen,
- * and crisp 1dp diagonal gradient border.
- */
 fun Modifier.glassSurface(
     shape: Shape = RoundedCornerShape(22.dp),
-    fillColor: Color = GlassFill,
+    fillColor: Color = Color(0x12FFFFFF),
     tint: Color = Color.White,
     borderTopAlpha: Float = 0.16f,
     borderBottomAlpha: Float = 0.04f,
@@ -107,12 +90,11 @@ fun Modifier.glassSurface(
     elevation: Dp = 0.dp
 ): Modifier {
     val base = if (elevation > 0.dp && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-        // Avoid expensive blur-shadow layers on dark obsidian where hairlines read sharper
         this.shadow(
             elevation = elevation.coerceAtMost(8.dp),
             shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.45f),
-            spotColor = Color.Black.copy(alpha = 0.45f)
+            ambientColor = Color.Black.copy(alpha = 0.40f),
+            spotColor = Color.Black.copy(alpha = 0.40f)
         )
     } else {
         this
@@ -121,8 +103,7 @@ fun Modifier.glassSurface(
     val effectiveFill = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         fillColor
     } else {
-        // Crisp higher-opacity frosted fallback on API 26–30
-        fillColor.copy(alpha = (fillColor.alpha + 0.06f).coerceAtMost(0.92f))
+        fillColor.copy(alpha = (fillColor.alpha + 0.06f).coerceAtMost(0.94f))
     }
 
     return base
@@ -130,7 +111,7 @@ fun Modifier.glassSurface(
         .background(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    effectiveFill.copy(alpha = (effectiveFill.alpha * 1.25f).coerceAtMost(0.95f)),
+                    effectiveFill.copy(alpha = (effectiveFill.alpha * 1.18f).coerceAtMost(0.96f)),
                     effectiveFill
                 )
             ),
@@ -147,9 +128,6 @@ fun Modifier.glassSurface(
         )
 }
 
-/**
- * Subtle tactile press-scale feedback (0.97f on press) with optional haptic click.
- */
 fun Modifier.pressScaleClickable(
     enabled: Boolean = true,
     pressedScale: Float = 0.96f,
@@ -159,6 +137,7 @@ fun Modifier.pressScaleClickable(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val hapticFeedback = LocalHapticFeedback.current
+    val hapticsEnabled = LocalHapticsEnabled.current
     val scale by animateFloatAsState(
         targetValue = if (isPressed && enabled) pressedScale else 1f,
         animationSpec = if (isPressed) RoamMotion.FloatSnappy else RoamMotion.FloatBouncy,
@@ -180,7 +159,9 @@ fun Modifier.pressScaleClickable(
             indication = null,
             enabled = enabled
         ) {
-            if (haptic) hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (haptic && hapticsEnabled) {
+                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
             onClick()
         }
 }
@@ -188,16 +169,19 @@ fun Modifier.pressScaleClickable(
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(24.dp),
-    fillColor: Color = GlassFill,
-    tint: Color = Color.White,
-    borderTopAlpha: Float = 0.22f,
+    shape: Shape = RoundedCornerShape(22.dp),
+    fillColor: Color? = null,
+    tint: Color? = null,
+    borderTopAlpha: Float = 0.16f,
     borderBottomAlpha: Float = 0.04f,
     elevation: Dp = 0.dp,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val palette = LocalRoamPalette.current
+    val resolvedFill = fillColor ?: palette.glassFill
+    val resolvedTint = tint ?: palette.borderTint
     val interactiveMod = if (onClick != null) {
         modifier.pressScaleClickable(haptic = false, onClick = onClick)
     } else {
@@ -207,8 +191,8 @@ fun GlassCard(
         modifier = interactiveMod
             .glassSurface(
                 shape = shape,
-                fillColor = fillColor,
-                tint = tint,
+                fillColor = resolvedFill,
+                tint = resolvedTint,
                 borderTopAlpha = borderTopAlpha,
                 borderBottomAlpha = borderBottomAlpha,
                 elevation = elevation
@@ -226,15 +210,16 @@ fun GlassTopBar(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
+    val palette = LocalRoamPalette.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .glassSurface(
                 shape = RoundedCornerShape(22.dp),
-                fillColor = GlassFillDark,
-                borderTopAlpha = 0.20f,
-                borderBottomAlpha = 0.05f,
-                elevation = 12.dp
+                fillColor = palette.glassFillDark,
+                tint = palette.borderTint,
+                borderTopAlpha = 0.18f,
+                borderBottomAlpha = 0.05f
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -247,6 +232,7 @@ fun GlassTopBar(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
+                color = palette.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -254,7 +240,7 @@ fun GlassTopBar(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelMedium,
-                    color = TextSecondary,
+                    color = palette.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -279,18 +265,22 @@ fun GlassIconButton(
     modifier: Modifier = Modifier,
     size: Dp = 42.dp,
     iconSize: Dp = 20.dp,
-    tint: Color = TextPrimary,
-    fillColor: Color = GlassFillStrong,
+    tint: Color? = null,
+    fillColor: Color? = null,
     haptic: Boolean = true
 ) {
+    val palette = LocalRoamPalette.current
+    val resolvedTint = tint ?: palette.textPrimary
+    val resolvedFill = fillColor ?: palette.glassFillStrong
     Box(
         modifier = modifier
             .size(size)
             .pressScaleClickable(pressedScale = 0.92f, haptic = haptic, onClick = onClick)
             .glassSurface(
                 shape = CircleShape,
-                fillColor = fillColor,
-                borderTopAlpha = 0.28f,
+                fillColor = resolvedFill,
+                tint = palette.borderTint,
+                borderTopAlpha = 0.22f,
                 borderBottomAlpha = 0.06f
             ),
         contentAlignment = Alignment.Center
@@ -298,7 +288,7 @@ fun GlassIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = tint,
+            tint = resolvedTint,
             modifier = Modifier.size(iconSize)
         )
     }
@@ -310,22 +300,28 @@ fun GlassActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    accentColor: Color = AccentTeal,
+    accentColor: Color? = null,
     isPrimary: Boolean = true,
     enabled: Boolean = true,
     height: Dp = 50.dp
 ) {
+    val palette = LocalRoamPalette.current
+    val resolvedAccent = accentColor ?: palette.primaryButtonBg
     val fill = if (isPrimary) {
         Brush.horizontalGradient(
             listOf(
-                accentColor.copy(alpha = if (enabled) 0.92f else 0.35f),
-                accentColor.copy(alpha = if (enabled) 0.72f else 0.25f)
+                resolvedAccent.copy(alpha = if (enabled) 0.96f else 0.35f),
+                resolvedAccent.copy(alpha = if (enabled) 0.86f else 0.28f)
             )
         )
     } else {
-        Brush.horizontalGradient(listOf(GlassFillStrong, GlassFill))
+        Brush.horizontalGradient(listOf(palette.glassFillStrong, palette.glassFill))
     }
-    val contentColor = if (isPrimary) ObsidianBase else TextPrimary
+    val contentColor = if (isPrimary) {
+        if (resolvedAccent.luminance() > 0.45f) Color(0xFF0A0B0D) else Color(0xFFF3EFE8)
+    } else {
+        palette.textPrimary
+    }
 
     Row(
         modifier = modifier
@@ -334,10 +330,11 @@ fun GlassActionButton(
             .clip(CircleShape)
             .background(fill, CircleShape)
             .border(
-                width = 1.dp,
+                width = 0.75.dp,
                 brush = glassBorderBrush(
-                    topAlpha = if (isPrimary) 0.45f else 0.24f,
-                    bottomAlpha = if (isPrimary) 0.10f else 0.05f
+                    topAlpha = if (isPrimary) 0.32f else 0.20f,
+                    bottomAlpha = if (isPrimary) 0.08f else 0.04f,
+                    tint = palette.borderTint
                 ),
                 shape = CircleShape
             )
@@ -373,20 +370,24 @@ fun GlassChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    accentColor: Color = AccentTeal,
-    unselectedFillColor: Color = GlassFill,
-    selectedFillColor: Color = accentColor.copy(alpha = 0.22f)
+    accentColor: Color? = null,
+    unselectedFillColor: Color? = null,
+    selectedFillColor: Color? = null
 ) {
+    val palette = LocalRoamPalette.current
+    val resolvedAccent = accentColor ?: palette.accentSage
+    val resolvedUnselected = unselectedFillColor ?: palette.glassFill
+    val resolvedSelected = selectedFillColor ?: resolvedAccent.copy(alpha = 0.20f)
     val fill by animateColorAsState(
-        targetValue = if (selected) selectedFillColor else unselectedFillColor,
+        targetValue = if (selected) resolvedSelected else resolvedUnselected,
         label = "chip_fill"
     )
     val borderTint by animateColorAsState(
-        targetValue = if (selected) accentColor else Color.White,
+        targetValue = if (selected) resolvedAccent else palette.borderTint,
         label = "chip_border"
     )
     val textColor by animateColorAsState(
-        targetValue = if (selected) accentColor else TextSecondary,
+        targetValue = if (selected) resolvedAccent else palette.textSecondary,
         label = "chip_text"
     )
 
@@ -398,8 +399,8 @@ fun GlassChip(
                 shape = CircleShape,
                 fillColor = fill,
                 tint = borderTint,
-                borderTopAlpha = if (selected) 0.55f else 0.20f,
-                borderBottomAlpha = if (selected) 0.18f else 0.04f
+                borderTopAlpha = if (selected) 0.45f else 0.16f,
+                borderBottomAlpha = if (selected) 0.14f else 0.04f
             )
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -422,9 +423,6 @@ fun GlassChip(
     }
 }
 
-/**
- * Floating suspended frosted pill bottom navigation dock with smooth spring active indicator.
- */
 data class DockItem(
     val route: String,
     val label: String,
@@ -439,6 +437,7 @@ fun GlassBottomDock(
     onSelect: (DockItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalRoamPalette.current
     val selectedIndex = items.indexOfFirst { it.route == selectedRoute }.coerceAtLeast(0)
     var rowWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
@@ -448,7 +447,8 @@ fun GlassBottomDock(
             .height(58.dp)
             .glassSurface(
                 shape = CircleShape,
-                fillColor = Color(0xEB0E1014),
+                fillColor = palette.dockFill,
+                tint = palette.borderTint,
                 borderTopAlpha = 0.18f,
                 borderBottomAlpha = 0.05f,
                 borderWidth = 0.75.dp
@@ -474,13 +474,16 @@ fun GlassBottomDock(
                         .width(itemWidthDp)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.10f))
+                        .background(
+                            if (palette.isDark) Color.White.copy(alpha = 0.10f)
+                            else Color(0xFF16171A).copy(alpha = 0.08f)
+                        )
                         .border(
                             width = 0.6.dp,
                             brush = glassBorderBrush(
                                 topAlpha = 0.22f,
                                 bottomAlpha = 0.05f,
-                                tint = Color.White
+                                tint = palette.borderTint
                             ),
                             shape = CircleShape
                         )
@@ -491,7 +494,7 @@ fun GlassBottomDock(
                 items.forEach { item ->
                     val isSelected = item.route == selectedRoute
                     val tint by animateColorAsState(
-                        targetValue = if (isSelected) TextPrimary else TextSecondary,
+                        targetValue = if (isSelected) palette.textPrimary else palette.textSecondary,
                         label = "dock_icon_tint"
                     )
                     Row(
@@ -523,7 +526,7 @@ fun GlassBottomDock(
                                         fontSize = 12.sp,
                                         letterSpacing = 0.2.sp
                                     ),
-                                    color = TextPrimary,
+                                    color = palette.textPrimary,
                                     maxLines = 1
                                 )
                             }
@@ -542,6 +545,7 @@ fun GlassSegmentedSwitch(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = LocalRoamPalette.current
     var widthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
 
@@ -551,8 +555,9 @@ fun GlassSegmentedSwitch(
             .height(44.dp)
             .glassSurface(
                 shape = CircleShape,
-                fillColor = Color(0x9911151B),
-                borderTopAlpha = 0.20f,
+                fillColor = palette.elevated.copy(alpha = if (palette.isDark) 0.72f else 0.85f),
+                tint = palette.borderTint,
+                borderTopAlpha = 0.16f,
                 borderBottomAlpha = 0.04f
             )
             .padding(4.dp)
@@ -576,10 +581,17 @@ fun GlassSegmentedSwitch(
                         .width(segWidthDp)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
+                        .background(
+                            if (palette.isDark) Color.White.copy(alpha = 0.13f)
+                            else Color.White.copy(alpha = 0.90f)
+                        )
                         .border(
-                            width = 1.dp,
-                            brush = glassBorderBrush(topAlpha = 0.30f, bottomAlpha = 0.06f),
+                            width = 0.75.dp,
+                            brush = glassBorderBrush(
+                                topAlpha = 0.24f,
+                                bottomAlpha = 0.05f,
+                                tint = palette.borderTint
+                            ),
                             shape = CircleShape
                         )
                 )
@@ -588,7 +600,7 @@ fun GlassSegmentedSwitch(
                 options.forEachIndexed { index, label ->
                     val active = index == selectedIndex
                     val textColor by animateColorAsState(
-                        targetValue = if (active) TextPrimary else TextSecondary,
+                        targetValue = if (active) palette.textPrimary else palette.textSecondary,
                         label = "seg_text"
                     )
                     Box(
@@ -623,13 +635,15 @@ fun GlassEmptyState(
     subtitle: String,
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
-    accentColor: Color = AccentTeal,
+    accentColor: Color? = null,
     onAction: (() -> Unit)? = null
 ) {
+    val palette = LocalRoamPalette.current
+    val resolvedAccent = accentColor ?: palette.primaryButtonBg
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        fillColor = Color(0x0DFFFFFF),
+        shape = RoundedCornerShape(26.dp),
+        fillColor = palette.glassFill,
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp)
     ) {
         Column(
@@ -641,9 +655,9 @@ fun GlassEmptyState(
                     .size(64.dp)
                     .glassSurface(
                         shape = CircleShape,
-                        fillColor = accentColor.copy(alpha = 0.14f),
-                        tint = accentColor,
-                        borderTopAlpha = 0.42f,
+                        fillColor = resolvedAccent.copy(alpha = 0.14f),
+                        tint = resolvedAccent,
+                        borderTopAlpha = 0.36f,
                         borderBottomAlpha = 0.08f
                     ),
                 contentAlignment = Alignment.Center
@@ -651,7 +665,7 @@ fun GlassEmptyState(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = accentColor,
+                    tint = resolvedAccent,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -659,20 +673,21 @@ fun GlassEmptyState(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
+                color = palette.textPrimary,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
+                color = palette.textSecondary,
                 textAlign = TextAlign.Center
             )
             if (actionLabel != null && onAction != null) {
                 Spacer(Modifier.height(20.dp))
                 GlassActionButton(
                     label = actionLabel,
-                    accentColor = accentColor,
+                    accentColor = resolvedAccent,
                     onClick = onAction,
                     height = 44.dp
                 )

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.app.roam.data.model.JourneyCategory
+import com.app.roam.data.settings.CoordinateFormat
 import com.app.roam.ui.theme.AccentAmber
 import com.app.roam.ui.theme.AccentCoral
 import com.app.roam.ui.theme.AccentEmerald
@@ -21,6 +22,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 fun JourneyCategory.icon(): ImageVector = when (this) {
     JourneyCategory.DRIVE -> Icons.Rounded.DirectionsCar
@@ -57,15 +59,36 @@ fun formatDateTime(timestamp: Long): String {
     return sdf.format(Date(timestamp))
 }
 
-fun formatCoordinates(lat: Double, lon: Double): String {
+fun formatCoordinates(
+    lat: Double,
+    lon: Double,
+    format: CoordinateFormat = CoordinateFormat.DECIMAL
+): String {
     val latDir = if (lat >= 0) "N" else "S"
     val lonDir = if (lon >= 0) "E" else "W"
-    return String.format(Locale.US, "%.4f° %s, %.4f° %s", kotlin.math.abs(lat), latDir, kotlin.math.abs(lon), lonDir)
+    return when (format) {
+        CoordinateFormat.DECIMAL -> String.format(
+            Locale.US,
+            "%.4f° %s, %.4f° %s",
+            abs(lat), latDir, abs(lon), lonDir
+        )
+        CoordinateFormat.DMS -> "${toDms(abs(lat), latDir)}, ${toDms(abs(lon), lonDir)}"
+    }
+}
+
+private fun toDms(value: Double, dir: String): String {
+    val deg = value.toInt()
+    val minFull = (value - deg) * 60.0
+    val min = minFull.toInt()
+    val sec = ((minFull - min) * 60.0).toInt()
+    return "$deg°$min'$sec\"$dir"
 }
 
 fun formatStorageSize(bytes: Long): String {
     if (bytes <= 0L) return "0 MB"
-    val mb = bytes / (1024.0 * 1024.0)
+    val kb = bytes / 1024.0
+    if (kb < 1024.0) return String.format(Locale.US, "%.0f KB", kb)
+    val mb = kb / 1024.0
     return if (mb < 0.1) "< 0.1 MB" else String.format(Locale.US, "%.1f MB", mb)
 }
 

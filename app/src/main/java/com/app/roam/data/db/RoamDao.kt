@@ -18,6 +18,9 @@ interface RoamDao {
     @Query("SELECT * FROM journeys ORDER BY createdAt DESC")
     fun observeAllJourneys(): Flow<List<Journey>>
 
+    @Query("SELECT * FROM journeys ORDER BY createdAt DESC")
+    suspend fun getAllJourneysSnapshot(): List<Journey>
+
     @Query("SELECT * FROM journeys WHERE id = :journeyId LIMIT 1")
     fun observeJourneyById(journeyId: String): Flow<Journey?>
 
@@ -46,6 +49,15 @@ interface RoamDao {
     @Query("SELECT * FROM media_items ORDER BY capturedAt DESC")
     fun observeAllMedia(): Flow<List<MediaItem>>
 
+    @Query("SELECT * FROM media_items ORDER BY capturedAt DESC")
+    suspend fun getAllMediaSnapshot(): List<MediaItem>
+
+    @Query("SELECT * FROM media_items WHERE isReferenced = 1")
+    suspend fun getAllReferencedMedia(): List<MediaItem>
+
+    @Query("SELECT COUNT(*) FROM media_items WHERE isReferenced = 1")
+    fun observeReferencedMediaCount(): Flow<Int>
+
     @Query("SELECT * FROM media_items WHERE journeyId = :journeyId ORDER BY capturedAt DESC")
     fun observeMediaForJourney(journeyId: String): Flow<List<MediaItem>>
 
@@ -70,6 +82,9 @@ interface RoamDao {
     // Journal Notes
     @Query("SELECT * FROM journal_notes ORDER BY createdAt DESC")
     fun observeAllNotes(): Flow<List<JournalNote>>
+
+    @Query("SELECT * FROM journal_notes ORDER BY createdAt DESC")
+    suspend fun getAllNotesSnapshot(): List<JournalNote>
 
     @Query("SELECT * FROM journal_notes WHERE journeyId = :journeyId ORDER BY createdAt DESC")
     fun observeNotesForJourney(journeyId: String): Flow<List<JournalNote>>

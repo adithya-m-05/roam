@@ -52,6 +52,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.app.roam.data.model.JourneySummary
+import com.app.roam.data.model.roamMediaExists
+import com.app.roam.data.model.toRoamMediaModel
+import com.app.roam.ui.theme.LocalRoamPalette
 import com.app.roam.ui.components.AmbientCanvas
 import com.app.roam.ui.components.GlassActionButton
 import com.app.roam.ui.components.GlassCard
@@ -77,13 +80,14 @@ fun CollectionsScreen(
     onNavigateHome: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val palette = LocalRoamPalette.current
     val haptic = LocalHapticFeedback.current
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     AmbientCanvas(
-        coolAccent = AmbientPlum,
-        warmAccent = AmbientAmber
+        coolAccent = palette.ambientSecondary,
+        warmAccent = palette.ambientWarm
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -101,17 +105,18 @@ fun CollectionsScreen(
                         text = "CURATED OVERVIEW",
                         style = MaterialTheme.typography.labelSmall.copy(
                             letterSpacing = 1.6.sp,
-                            color = AccentAmber
+                            color = palette.accentSand
                         )
                     )
                     Text(
                         text = "Collections",
-                        style = MaterialTheme.typography.displayLarge
+                        style = MaterialTheme.typography.displayLarge,
+                        color = palette.textPrimary
                     )
                     Text(
                         text = "${state.totalActiveJourneys} journeys grouped · ${state.totalWishlistCount} saved to visit",
                         style = MaterialTheme.typography.bodyMedium.tabular(),
-                        color = TextSecondary
+                        color = palette.textSecondary
                     )
                 }
             }
@@ -137,7 +142,7 @@ fun CollectionsScreen(
                         text = "BY CATEGORY",
                         style = MaterialTheme.typography.labelSmall.copy(
                             letterSpacing = 1.4.sp,
-                            color = TextSecondary
+                            color = palette.textSecondary
                         ),
                         modifier = Modifier.padding(top = 6.dp)
                     )
@@ -234,8 +239,8 @@ private fun CategoryStackCard(
                     .height(94.dp),
                 contentAlignment = Alignment.Center
             ) {
-                val paths = collection.stackPreviewPaths.mapNotNull {
-                    File(it).takeIf { f -> f.exists() }
+                val paths = collection.stackPreviewPaths.mapNotNull { path ->
+                    path.takeIf { it.roamMediaExists() }?.toRoamMediaModel()
                 }
                 if (paths.isEmpty()) {
                     Box(

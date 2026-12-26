@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.app.roam.data.model.JourneyCategory
 import com.app.roam.data.model.JourneySummary
 import com.app.roam.data.repository.RoamRepository
+import com.app.roam.data.settings.JourneySortOrder
+import com.app.roam.data.settings.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,7 +49,8 @@ data class HomeUiState(
 )
 
 class HomeViewModel(
-    private val repository: RoamRepository
+    private val repository: RoamRepository,
+    private val settingsRepo: SettingsRepository
 ) : ViewModel() {
 
     private val selectedFilter = MutableStateFlow(HomeFilter.ALL)
@@ -55,17 +58,24 @@ class HomeViewModel(
 
     val uiState: StateFlow<HomeUiState> = combine(
         repository.observeJourneySummaries(),
+        settingsRepo.settings,
         selectedFilter,
         isCreateSheetOpen
-    ) { summaries, filter, sheetOpen ->
-        val filtered = filterJourneys(summaries, filter)
+    ) { summaries, settings, filter, sheetOpen ->
+        val sorted = when (settings.journeySortOrder) {
+            JourneySortOrder.NEWEST -> summaries.sortedByDescending { it.journey.createdAt }
+            JourneySortOrder.OLDEST -> summaries.sortedBy { it.journey.createdAt }
+            JourneySortOrder.TRIP_DATE -> summaries.sortedByDescending { it.journey.startDate }
+            JourneySortOrder.TITLE_AZ -> summaries.sortedBy { it.journey.title.lowercase() }
+        }
+        val filtered = filterJourneys(sorted, filter)
         HomeUiState(
             selectedFilter = filter,
-            allJourneys = summaries,
+            allJourneys = sorted,
             filteredJourneys = filtered,
-            totalJourneys = summaries.size,
-            totalPhotos = summaries.sumOf { it.mediaCount },
-            totalWishlist = summaries.count { it.journey.isWishlist },
+            totalJourneys = sorted.size,
+            totalPhotos = sorted.sumOf { it.mediaCount },
+            totalWishlist = sorted.count { it.journey.isWishlist },
             isCreateSheetOpen = sheetOpen
         )
     }.stateIn(
@@ -76,6 +86,10 @@ class HomeViewModel(
 
     fun selectFilter(filter: HomeFilter) {
         selectedFilter.value = filter
+    }
+
+    fun setSortOrder(order: JourneySortOrder) {
+        settingsRepo.setJourneySortOrder(order)
     }
 
     fun setCreateSheetOpen(open: Boolean) {
@@ -107,10 +121,13 @@ class HomeViewModel(
         }
     }
 
-    class Factory(private val repository: RoamRepository) : ViewModelProvider.Factory {
+    class Factory(
+        private val repository: RoamRepository,
+        private val settingsRepo: SettingsRepository
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return HomeViewModel(repository) as T
+            return HomeViewModel(repository, settingsRepo) as T
         }
     }
 }

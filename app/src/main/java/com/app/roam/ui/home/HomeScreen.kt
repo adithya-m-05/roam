@@ -2,7 +2,6 @@ package com.app.roam.ui.home
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import com.app.roam.ui.theme.RoamMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,17 +34,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,35 +67,38 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.app.roam.data.model.JourneySummary
+import com.app.roam.data.model.roamMediaExists
+import com.app.roam.data.model.toRoamMediaModel
+import com.app.roam.data.settings.JourneySortOrder
 import com.app.roam.media.LocationHelper
 import com.app.roam.ui.components.AmbientCanvas
 import com.app.roam.ui.components.CreateJourneySheet
 import com.app.roam.ui.components.GlassActionButton
 import com.app.roam.ui.components.GlassEmptyState
+import com.app.roam.ui.components.GlassIconButton
 import com.app.roam.ui.components.glassBorderBrush
 import com.app.roam.ui.components.pressScaleClickable
-import com.app.roam.ui.theme.AccentAmber
-import com.app.roam.ui.theme.AccentTeal
 import com.app.roam.ui.theme.BoneWhite
-import com.app.roam.ui.theme.ObsidianBase
-import com.app.roam.ui.theme.ObsidianElevated
-import com.app.roam.ui.theme.TextPrimary
-import com.app.roam.ui.theme.TextSecondary
-import com.app.roam.ui.theme.TextTertiary
+import com.app.roam.ui.theme.LocalRoamPalette
+import com.app.roam.ui.theme.LocalRoamSettings
+import com.app.roam.ui.theme.RoamMotion
 import com.app.roam.ui.theme.tabular
 import com.app.roam.ui.util.accentColor
 import com.app.roam.ui.util.formatCompactDate
 import com.app.roam.ui.util.formatEditorialDateHeader
 import com.app.roam.ui.util.icon
-import java.io.File
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
     locationHelper: LocationHelper,
-    onOpenJourney: (String) -> Unit
+    onOpenJourney: (String) -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val palette = LocalRoamPalette.current
+    val settings = LocalRoamSettings.current
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val dateHeader = remember { formatEditorialDateHeader() }
@@ -99,8 +107,8 @@ fun HomeScreen(
     val pagerState = rememberPagerState(initialPage = initialIndex) { filters.size }
     val tabListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    var showSortMenu by remember { mutableStateOf(false) }
 
-    // Sync pager swipe -> ViewModel filter & keep active tab visible
     LaunchedEffect(pagerState.currentPage) {
         val currentFilter = filters[pagerState.currentPage]
         if (state.selectedFilter != currentFilter) {
@@ -113,25 +121,87 @@ fun HomeScreen(
 
     AmbientCanvas {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Restrained editorial masthead
+            // Restrained editorial masthead with minimal Settings button
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
                         start = 18.dp,
                         end = 18.dp,
-                        top = statusTop + 22.dp,
+                        top = statusTop + 20.dp,
                         bottom = 8.dp
                     )
             ) {
-                Text(
-                    text = dateHeader,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        letterSpacing = 1.8.sp,
-                        color = TextTertiary
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = dateHeader,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            letterSpacing = 1.8.sp,
+                            color = palette.textTertiary
+                        )
                     )
-                )
-                Spacer(Modifier.height(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box {
+                            GlassIconButton(
+                                icon = Icons.Rounded.Sort,
+                                contentDescription = "Sort journeys",
+                                size = 38.dp,
+                                iconSize = 18.dp,
+                                fillColor = palette.glassFill,
+                                tint = palette.textSecondary,
+                                onClick = { showSortMenu = true }
+                            )
+                            DropdownMenu(
+                                expanded = showSortMenu,
+                                onDismissRequest = { showSortMenu = false },
+                                containerColor = palette.elevated
+                            ) {
+                                JourneySortOrder.entries.forEach { order ->
+                                    val selected = settings.journeySortOrder == order
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = order.label,
+                                                color = palette.textPrimary,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                            )
+                                        },
+                                        trailingIcon = if (selected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = null,
+                                                    tint = palette.textPrimary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        } else null,
+                                        onClick = {
+                                            showSortMenu = false
+                                            viewModel.setSortOrder(order)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                        GlassIconButton(
+                            icon = Icons.Rounded.Settings,
+                            contentDescription = "Settings",
+                            size = 38.dp,
+                            iconSize = 18.dp,
+                            fillColor = palette.glassFill,
+                            tint = palette.textSecondary,
+                            onClick = onOpenSettings
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Bottom,
@@ -139,7 +209,8 @@ fun HomeScreen(
                 ) {
                     Text(
                         text = "Roam",
-                        style = MaterialTheme.typography.displayLarge
+                        style = MaterialTheme.typography.displayLarge,
+                        color = palette.textPrimary
                     )
                     val countLine = buildString {
                         append("${state.totalJourneys} ${if (state.totalJourneys == 1) "entry" else "entries"}")
@@ -152,7 +223,7 @@ fun HomeScreen(
                     Text(
                         text = countLine,
                         style = MaterialTheme.typography.labelMedium.tabular(),
-                        color = TextSecondary,
+                        color = palette.textSecondary,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
@@ -160,8 +231,8 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(0.5.dp)
-                        .background(Color.White.copy(alpha = 0.08f))
+                        .height(0.6.dp)
+                        .background(palette.divider)
                 )
             }
 
@@ -178,7 +249,7 @@ fun HomeScreen(
                     EditorialFilterTab(
                         label = filter.label,
                         selected = pagerState.currentPage == index,
-                        accentColor = if (filter == HomeFilter.WISHLIST) AccentAmber else BoneWhite,
+                        accentColor = if (filter == HomeFilter.WISHLIST) palette.accentSand else palette.textPrimary,
                         onClick = {
                             scope.launch {
                                 pagerState.animateScrollToPage(
@@ -191,7 +262,8 @@ fun HomeScreen(
                 }
             }
 
-            // Swipeable pages across all filters (including "Other" at the end)
+            // Swipeable pages across all filters
+            val columns = settings.gridDensity.columns
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
@@ -203,7 +275,7 @@ fun HomeScreen(
                     filterJourneys(state.allJourneys, pageFilter)
                 }
                 LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(2),
+                    columns = StaggeredGridCells.Fixed(columns),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = 18.dp,
@@ -235,25 +307,26 @@ fun HomeScreen(
                                     "Create a folder for your next drive, cafe stop, or viewpoint. Everything stays offline on your phone."
                                 },
                                 actionLabel = "New Journey",
-                                accentColor = if (pageFilter == HomeFilter.WISHLIST) AccentAmber else BoneWhite,
+                                accentColor = if (pageFilter == HomeFilter.WISHLIST) palette.accentSand else palette.primaryButtonBg,
                                 onAction = { viewModel.setCreateSheetOpen(true) }
                             )
                         }
                     } else {
-                        val singleOrDouble = pageItems.size <= 2
+                        val singleOrDouble = pageItems.size <= 2 && columns == 2
                         itemsIndexed(
                             items = pageItems,
                             key = { _, item -> "${pageFilter.name}_${item.journey.id}" },
                             span = { index, _ ->
-                                if (singleOrDouble || index == 0) {
+                                if (columns == 2 && (singleOrDouble || index == 0)) {
                                     StaggeredGridItemSpan.FullLine
                                 } else {
                                     StaggeredGridItemSpan.SingleLane
                                 }
                             }
                         ) { index, summary ->
-                            val isHero = singleOrDouble || index == 0
+                            val isHero = columns == 2 && (singleOrDouble || index == 0)
                             val height = when {
+                                columns == 3 -> if (index % 3 == 0) 172.dp else 150.dp
                                 pageItems.size == 1 -> 400.dp
                                 isHero -> 290.dp
                                 index % 3 == 1 -> 248.dp
@@ -263,6 +336,7 @@ fun HomeScreen(
                                 summary = summary,
                                 height = height,
                                 isHero = isHero,
+                                compact = columns == 3,
                                 onClick = { onOpenJourney(summary.journey.id) },
                                 modifier = Modifier.animateItem(
                                     fadeInSpec = RoamMotion.FloatSmooth,
@@ -276,11 +350,11 @@ fun HomeScreen(
             }
         }
 
-        // Tactile warm bone-white floating "+ New" button (no neon cyan lozenge)
+        // Tactile floating "+ New" button
         GlassActionButton(
             label = "New",
             icon = Icons.Rounded.Add,
-            accentColor = BoneWhite,
+            accentColor = palette.primaryButtonBg,
             isPrimary = true,
             onClick = { viewModel.setCreateSheetOpen(true) },
             height = 48.dp,
@@ -317,8 +391,9 @@ private fun EditorialFilterTab(
     accentColor: Color,
     onClick: () -> Unit
 ) {
+    val palette = LocalRoamPalette.current
     val textColor by animateColorAsState(
-        targetValue = if (selected) accentColor else TextTertiary,
+        targetValue = if (selected) accentColor else palette.textTertiary,
         animationSpec = RoamMotion.snappySpring(),
         label = "tab_text"
     )
@@ -360,17 +435,19 @@ fun GlassJourneyCard(
     height: Dp,
     isHero: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     val journey = summary.journey
     val context = LocalContext.current
-    val shape = RoundedCornerShape(if (isHero) 20.dp else 16.dp)
-    val catAccent = if (journey.isWishlist) AccentAmber else journey.category.accentColor()
-    val coverFile = remember(journey.coverPhotoPath) {
-        journey.coverPhotoPath?.let { File(it) }?.takeIf { it.exists() }
+    val palette = LocalRoamPalette.current
+    val shape = RoundedCornerShape(if (isHero) 20.dp else if (compact) 14.dp else 16.dp)
+    val catAccent = if (journey.isWishlist) palette.accentSand else journey.category.accentColor()
+    val coverModel = remember(journey.coverPhotoPath) {
+        journey.coverPhotoPath?.takeIf { it.roamMediaExists() }?.toRoamMediaModel()
     }
-    val coverRequest = remember(coverFile) {
-        coverFile?.let {
+    val coverRequest = remember(coverModel) {
+        coverModel?.let {
             ImageRequest.Builder(context)
                 .data(it)
                 .crossfade(true)
@@ -384,13 +461,13 @@ fun GlassJourneyCard(
             .height(height)
             .pressScaleClickable(pressedScale = 0.98f, haptic = true, onClick = onClick)
             .clip(shape)
-            .background(ObsidianElevated)
+            .background(palette.elevated)
             .border(
                 width = 0.6.dp,
                 brush = glassBorderBrush(
-                    topAlpha = if (journey.isWishlist) 0.28f else 0.14f,
-                    bottomAlpha = 0.03f,
-                    tint = if (journey.isWishlist) AccentAmber else Color.White
+                    topAlpha = if (journey.isWishlist) 0.30f else 0.16f,
+                    bottomAlpha = 0.04f,
+                    tint = if (journey.isWishlist) palette.accentSand else palette.borderTint
                 ),
                 shape = shape
             )
@@ -409,9 +486,9 @@ fun GlassJourneyCard(
                     .background(
                         Brush.linearGradient(
                             colors = listOf(
-                                catAccent.copy(alpha = 0.18f),
-                                ObsidianElevated,
-                                ObsidianBase
+                                catAccent.copy(alpha = 0.20f),
+                                palette.elevated,
+                                palette.canvas
                             )
                         )
                     )
@@ -419,106 +496,110 @@ fun GlassJourneyCard(
                 Icon(
                     imageVector = journey.category.icon(),
                     contentDescription = null,
-                    tint = catAccent.copy(alpha = 0.20f),
+                    tint = catAccent.copy(alpha = 0.24f),
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .size(if (isHero) 68.dp else 44.dp)
+                        .size(if (isHero) 68.dp else 40.dp)
                 )
             }
         }
 
-        // Subtle top vignette for crisp minimal label contrast
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0x66000000), Color.Transparent)
-                    )
-                )
-        )
+        val hasPhoto = coverRequest != null
+        val cardTextPrimary = if (hasPhoto) BoneWhite else palette.textPrimary
+        val cardTextSecondary = if (hasPhoto) BoneWhite.copy(alpha = 0.74f) else palette.textSecondary
 
-        // Single restrained editorial micro-label (no twin floating icon pills)
+        if (hasPhoto) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .align(Alignment.TopCenter)
+                    .background(
+                        Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent))
+                    )
+            )
+        }
+
         val badgeText = buildString {
             append(if (journey.isWishlist) "WISHLIST" else journey.category.label.uppercase())
-            if (summary.mediaCount > 0) {
+            if (summary.mediaCount > 0 && !compact) {
                 append("  ·  ${summary.mediaCount}")
             }
         }
         Text(
             text = badgeText,
             style = MaterialTheme.typography.labelSmall.tabular().copy(
-                color = BoneWhite.copy(alpha = 0.90f),
+                color = cardTextPrimary.copy(alpha = 0.90f),
                 letterSpacing = 1.2.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                fontSize = if (compact) 8.sp else 10.sp
             ),
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(horizontal = 14.dp, vertical = 13.dp)
+                .padding(horizontal = if (compact) 9.dp else 14.dp, vertical = if (compact) 9.dp else 13.dp)
         )
 
-        // Silky feathered bottom scrim (no hard black rectangle box)
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
                 .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color(0x88050608),
-                            Color(0xD6050608)
+                    if (hasPhoto) {
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color(0x88050608), Color(0xD6050608))
                         )
-                    )
+                    } else {
+                        Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                    }
                 )
                 .padding(
-                    start = if (isHero) 18.dp else 13.dp,
-                    end = if (isHero) 18.dp else 13.dp,
-                    top = if (isHero) 54.dp else 38.dp,
-                    bottom = if (isHero) 18.dp else 13.dp
+                    start = if (isHero) 18.dp else if (compact) 9.dp else 13.dp,
+                    end = if (isHero) 18.dp else if (compact) 9.dp else 13.dp,
+                    top = if (isHero) 54.dp else 30.dp,
+                    bottom = if (isHero) 18.dp else if (compact) 9.dp else 13.dp
                 )
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = journey.title,
-                    style = if (isHero) {
-                        MaterialTheme.typography.displaySmall
-                    } else {
-                        MaterialTheme.typography.titleLarge
+                    style = when {
+                        isHero -> MaterialTheme.typography.displaySmall
+                        compact -> MaterialTheme.typography.labelLarge
+                        else -> MaterialTheme.typography.titleLarge
                     },
-                    color = BoneWhite,
-                    maxLines = 2,
+                    color = cardTextPrimary,
+                    maxLines = if (compact) 1 else 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = formatCompactDate(journey.startDate),
-                        style = MaterialTheme.typography.labelMedium.tabular(),
-                        color = BoneWhite.copy(alpha = 0.72f)
-                    )
-                    if (!journey.locationName.isNullOrBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.LocationOn,
-                                contentDescription = null,
-                                tint = AccentTeal,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Text(
-                                text = journey.locationName,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = BoneWhite.copy(alpha = 0.72f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                if (!compact) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = formatCompactDate(journey.startDate),
+                            style = MaterialTheme.typography.labelMedium.tabular(),
+                            color = cardTextSecondary
+                        )
+                        if (!journey.locationName.isNullOrBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.LocationOn,
+                                    contentDescription = null,
+                                    tint = palette.accentSage,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = journey.locationName,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = cardTextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }

@@ -3,12 +3,14 @@ package com.app.roam
 import android.app.Application
 import com.app.roam.data.db.RoamDatabase
 import com.app.roam.data.repository.RoamRepository
+import com.app.roam.data.settings.SettingsRepository
 import com.app.roam.media.JourneyMediaStorage
 import com.app.roam.media.LocationHelper
 import org.osmdroid.config.Configuration
 import java.io.File
 
 class AppContainer(application: Application) {
+    val settingsRepository: SettingsRepository by lazy { SettingsRepository(application) }
     val database: RoamDatabase by lazy { RoamDatabase.getInstance(application) }
     val mediaStorage: JourneyMediaStorage by lazy { JourneyMediaStorage(application) }
     val locationHelper: LocationHelper by lazy { LocationHelper(application) }

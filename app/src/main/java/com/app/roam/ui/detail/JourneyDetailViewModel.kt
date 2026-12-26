@@ -9,6 +9,7 @@ import com.app.roam.data.model.Journey
 import com.app.roam.data.model.JourneyCategory
 import com.app.roam.data.model.MediaItem
 import com.app.roam.data.repository.RoamRepository
+import com.app.roam.data.settings.SettingsRepository
 import com.app.roam.media.LocationHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +42,8 @@ data class JourneyDetailUiState(
 class JourneyDetailViewModel(
     private val journeyId: String,
     private val repository: RoamRepository,
-    private val locationHelper: LocationHelper
+    private val locationHelper: LocationHelper,
+    private val settingsRepo: SettingsRepository
 ) : ViewModel() {
 
     private val selectedTab = MutableStateFlow(DetailTab.PHOTOS)
@@ -105,7 +107,8 @@ class JourneyDetailViewModel(
 
     fun onPhotoCaptured(file: File) {
         viewModelScope.launch {
-            val location = if (locationHelper.hasLocationPermission()) {
+            val shouldTag = settingsRepo.settings.value.autoTagGps
+            val location = if (shouldTag && locationHelper.hasLocationPermission()) {
                 locationHelper.getCurrentLocation(reverseGeocode = false)
             } else {
                 null
@@ -133,18 +136,51 @@ class JourneyDetailViewModel(
 
     fun importMedia(uris: List<Uri>) {
         if (uris.isEmpty()) return
+        val settings = settingsRepo.settings.value
         viewModelScope.launch {
             isImporting.value = true
             val count = withContext(Dispatchers.IO) {
-                repository.importMediaFromUris(journeyId, uris)
+                repository.importMediaFromUris(
+                    journeyId = journeyId,
+                    uris = uris,
+                    importMode = settings.mediaImportMode,
+                    imageQuality = settings.imageQuality
+                )
             }
             isImporting.value = false
             refreshFolderSize()
+            val verb = if (settings.mediaImportMode == com.app.roam.data.settings.MediaImportMode.REFERENCE) {
+                "Linked"
+            } else {
+                "Imported"
+            }
             statusMessage.value = when (count) {
                 0 -> "Couldn't import selected media"
-                1 -> "Imported 1 item into folder"
-                else -> "Imported $count items into folder"
+                1 -> "$verb 1 item"
+                else -> "$verb $count items"
             }
+        }
+    }
+
+    fun saveCopyInApp(items: List<MediaItem>, onDone: () -> Unit = {}) {
+        val referenced = items.filter { it.isReferenced }
+        if (referenced.isEmpty()) return
+        viewModelScope.launch {
+            isSavingToGallery.value = true
+            val count = withContext(Dispatchers.IO) {
+                repository.promoteReferencedToLocal(
+                    items = referenced,
+                    imageQuality = settingsRepo.settings.value.imageQuality
+                )
+            }
+            isSavingToGallery.value = false
+            refreshFolderSize()
+            statusMessage.value = when (count) {
+                0 -> "Couldn't copy linked item"
+                1 -> "Saved copy in Roam folder"
+                else -> "Saved $count copies in Roam folder"
+            }
+            onDone()
         }
     }
 
@@ -279,11 +315,12 @@ class JourneyDetailViewModel(
     class Factory(
         private val journeyId: String,
         private val repository: RoamRepository,
-        private val locationHelper: LocationHelper
+        private val locationHelper: LocationHelper,
+        private val settingsRepo: SettingsRepository
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return JourneyDetailViewModel(journeyId, repository, locationHelper) as T
+            return JourneyDetailViewModel(journeyId, repository, locationHelper, settingsRepo) as T
         }
     }
 }

@@ -44,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Wallpaper
@@ -77,6 +78,9 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.app.roam.data.model.MediaItem
 import com.app.roam.data.model.MediaType
+import com.app.roam.data.model.toMediaModel
+import com.app.roam.data.model.toMediaUri
+import com.app.roam.ui.theme.LocalRoamSettings
 import com.app.roam.ui.components.GlassActionButton
 import com.app.roam.ui.components.GlassCard
 import com.app.roam.ui.components.GlassConfirmDialog
@@ -102,7 +106,8 @@ fun LightboxViewer(
     onSetCover: (MediaItem) -> Unit,
     onUpdateCaption: (MediaItem, String) -> Unit,
     onDelete: (MediaItem) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSaveCopyInApp: (MediaItem) -> Unit = {}
 ) {
     if (mediaItems.isEmpty()) {
         onDismiss()
@@ -197,12 +202,12 @@ fun LightboxViewer(
             val item = mediaItems[page]
             if (item.type == MediaType.VIDEO) {
                 VideoLightboxPage(
-                    filePath = item.filePath,
+                    mediaUri = item.toMediaUri(),
                     isActive = pagerState.currentPage == page
                 )
             } else {
                 ZoomablePhotoPage(
-                    filePath = item.filePath,
+                    mediaModel = item.toMediaModel(),
                     onScaleChanged = { scale ->
                         if (pagerState.currentPage == page) currentScale = scale
                     },
@@ -259,6 +264,15 @@ fun LightboxViewer(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (currentItem.isReferenced) {
+                        GlassIconButton(
+                            icon = Icons.Rounded.DownloadForOffline,
+                            contentDescription = "Save copy in app",
+                            tint = AccentTeal,
+                            fillColor = Color(0x990D1117),
+                            onClick = { onSaveCopyInApp(currentItem) }
+                        )
+                    }
                     val isCover = currentCoverPath == currentItem.filePath
                     GlassIconButton(
                         icon = if (isCover) Icons.Rounded.Check else Icons.Rounded.Wallpaper,
@@ -333,7 +347,11 @@ fun LightboxViewer(
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Text(
-                                    text = formatCoordinates(currentItem.latitude, currentItem.longitude),
+                                    text = formatCoordinates(
+                                        currentItem.latitude,
+                                        currentItem.longitude,
+                                        LocalRoamSettings.current.coordinateFormat
+                                    ),
                                     style = MaterialTheme.typography.labelSmall.tabular(),
                                     color = AccentTeal
                                 )
@@ -414,19 +432,19 @@ fun LightboxViewer(
 
 @Composable
 private fun ZoomablePhotoPage(
-    filePath: String,
+    mediaModel: Any,
     onScaleChanged: (Float) -> Unit,
     onTap: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val scale = remember(filePath) { Animatable(1f) }
-    val offsetX = remember(filePath) { Animatable(0f) }
-    val offsetY = remember(filePath) { Animatable(0f) }
+    val scale = remember(mediaModel) { Animatable(1f) }
+    val offsetX = remember(mediaModel) { Animatable(0f) }
+    val offsetY = remember(mediaModel) { Animatable(0f) }
 
-    val imageRequest = remember(filePath) {
+    val imageRequest = remember(mediaModel) {
         ImageRequest.Builder(context)
-            .data(File(filePath))
+            .data(mediaModel)
             .crossfade(true)
             .build()
     }
@@ -434,7 +452,7 @@ private fun ZoomablePhotoPage(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(filePath) {
+            .pointerInput(mediaModel) {
                 detectTapGestures(
                     onTap = { onTap() },
                     onDoubleTap = {
@@ -452,7 +470,7 @@ private fun ZoomablePhotoPage(
                     }
                 )
             }
-            .pointerInput(filePath) {
+            .pointerInput(mediaModel) {
                 // Custom gesture handler: only consumes events during pinch-zoom (2+ fingers)
                 // or when already zoomed in, so single-finger horizontal swipes cleanly pass
                 // through to HorizontalPager and vertical drags trigger swipe-to-dismiss.
@@ -520,13 +538,13 @@ private fun ZoomablePhotoPage(
 @OptIn(UnstableApi::class)
 @Composable
 private fun VideoLightboxPage(
-    filePath: String,
+    mediaUri: Uri,
     isActive: Boolean
 ) {
     val context = LocalContext.current
-    val player = remember(filePath) {
+    val player = remember(mediaUri) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(ExoMediaItem.fromUri(Uri.fromFile(File(filePath))))
+            setMediaItem(ExoMediaItem.fromUri(mediaUri))
             prepare()
         }
     }

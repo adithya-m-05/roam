@@ -14,6 +14,7 @@ sealed class RoamDestination(val route: String) {
         }
     }
     data object Collections : RoamDestination("collections")
+    data object Settings : RoamDestination("settings")
     data object JourneyDetail : RoamDestination("journey/{journeyId}") {
         fun createRoute(journeyId: String): String = "journey/${Uri.encode(journeyId)}"
     }

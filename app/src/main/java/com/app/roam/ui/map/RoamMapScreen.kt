@@ -88,6 +88,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.app.roam.data.model.JourneySummary
+import com.app.roam.data.model.roamMediaExists
+import com.app.roam.data.model.toRoamMediaModel
+import com.app.roam.data.settings.MapLayer
+import com.app.roam.ui.theme.LocalRoamPalette
+import com.app.roam.ui.theme.LocalRoamSettings
 import com.app.roam.media.LocationHelper
 import com.app.roam.ui.components.GlassActionButton
 import com.app.roam.ui.components.GlassCard
@@ -127,6 +132,8 @@ fun RoamMapScreen(
     onOpenJourney: (String) -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val palette = LocalRoamPalette.current
+    val settings = LocalRoamSettings.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -137,7 +144,7 @@ fun RoamMapScreen(
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
     var hasInitialFramed by remember { mutableStateOf(false) }
     var showLocationRationale by remember { mutableStateOf(false) }
-    var isSatellite by remember { mutableStateOf(false) }
+    var mapLayer by remember { mutableStateOf(settings.defaultMapLayer) }
     val obsidianFilter = remember { createObsidianMapFilter() }
 
     LaunchedEffect(initialFocusJourneyId) {
@@ -189,21 +196,30 @@ fun RoamMapScreen(
         }
     }
 
-    // Switch between dark-tinted OpenStreetMap and natural Esri Satellite imagery
-    LaunchedEffect(mapViewRef, isSatellite) {
+    // Switch between Dark Street (OSM tinted), Light Street (OSM natural), and Satellite (Esri)
+    LaunchedEffect(mapViewRef, mapLayer) {
         val map = mapViewRef ?: return@LaunchedEffect
         val tilesOverlay = map.overlayManager.tilesOverlay
-        if (isSatellite) {
-            map.setTileSource(EsriSatelliteTileSource)
-            tilesOverlay.setColorFilter(null)
-            tilesOverlay.loadingBackgroundColor = ObsidianBase.toArgb()
-            tilesOverlay.loadingLineColor = Color(0xFF1A222E).toArgb()
-        } else {
-            map.setTileSource(TileSourceFactory.MAPNIK)
-            tilesOverlay.setColorFilter(obsidianFilter)
-            // Pre-invert placeholder colors so obsidianFilter keeps loading tiles dark
-            tilesOverlay.loadingBackgroundColor = Color(0xFFEDEDED).toArgb()
-            tilesOverlay.loadingLineColor = Color(0xFFDADADA).toArgb()
+        when (mapLayer) {
+            MapLayer.SATELLITE -> {
+                map.setTileSource(EsriSatelliteTileSource)
+                tilesOverlay.setColorFilter(null)
+                tilesOverlay.loadingBackgroundColor = ObsidianBase.toArgb()
+                tilesOverlay.loadingLineColor = Color(0xFF1A222E).toArgb()
+            }
+            MapLayer.LIGHT -> {
+                map.setTileSource(TileSourceFactory.MAPNIK)
+                tilesOverlay.setColorFilter(null)
+                tilesOverlay.loadingBackgroundColor = Color(0xFFEDEAE3).toArgb()
+                tilesOverlay.loadingLineColor = Color(0xFFDCD8CF).toArgb()
+            }
+            MapLayer.DARK -> {
+                map.setTileSource(TileSourceFactory.MAPNIK)
+                tilesOverlay.setColorFilter(obsidianFilter)
+                // Pre-invert placeholder colors so obsidianFilter keeps loading tiles dark
+                tilesOverlay.loadingBackgroundColor = Color(0xFFEDEDED).toArgb()
+                tilesOverlay.loadingLineColor = Color(0xFFDADADA).toArgb()
+            }
         }
         map.invalidate()
     }
@@ -439,28 +455,33 @@ fun RoamMapScreen(
                 modifier = Modifier
                     .size(46.dp)
                     .pressScaleClickable(pressedScale = 0.91f, haptic = true) {
-                        isSatellite = !isSatellite
+                        val all = MapLayer.entries
+                        mapLayer = all[(all.indexOf(mapLayer) + 1) % all.size]
                     }
                     .glassSurface(
                         shape = CircleShape,
-                        fillColor = if (isSatellite) Color(0xE6101318) else Color(0xCC0D1117),
+                        fillColor = if (mapLayer == MapLayer.LIGHT) Color(0xE6F4F1EA) else Color(0xE6101318),
                         borderTopAlpha = 0.28f,
                         borderBottomAlpha = 0.06f
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedContent(
-                    targetState = isSatellite,
+                    targetState = mapLayer,
                     transitionSpec = {
                         (fadeIn(RoamMotion.FloatSnappy) + scaleIn(initialScale = 0.72f, animationSpec = RoamMotion.FloatBouncy))
                             .togetherWith(fadeOut(RoamMotion.FloatSnappy) + scaleOut(targetScale = 0.72f))
                     },
                     label = "map_style_icon"
-                ) { sat ->
+                ) { layer ->
                     Icon(
-                        imageVector = if (sat) Icons.Rounded.Map else Icons.Rounded.SatelliteAlt,
-                        contentDescription = if (sat) "Switch to dark map" else "Switch to satellite view",
-                        tint = if (sat) AccentAmber else TextPrimary,
+                        imageVector = if (layer == MapLayer.SATELLITE) Icons.Rounded.SatelliteAlt else Icons.Rounded.Map,
+                        contentDescription = "Switch map layer (${layer.label})",
+                        tint = when (layer) {
+                            MapLayer.SATELLITE -> AccentAmber
+                            MapLayer.LIGHT -> Color(0xFF16171A)
+                            MapLayer.DARK -> TextPrimary
+                        },
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -574,13 +595,14 @@ private fun MapJourneyPreviewCard(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val palette = LocalRoamPalette.current
     val journey = summary.journey
     val accent = if (journey.isWishlist) AccentAmber else journey.category.accentColor()
-    val coverFile = journey.coverPhotoPath?.let { File(it) }?.takeIf { it.exists() }
+    val coverModel = journey.coverPhotoPath?.takeIf { it.roamMediaExists() }?.toRoamMediaModel()
 
     GlassCard(
         shape = RoundedCornerShape(24.dp),
-        fillColor = Color(0xE00C1016),
+        fillColor = palette.glassFillDark,
         tint = accent,
         borderTopAlpha = 0.36f,
         borderBottomAlpha = 0.08f,
@@ -598,14 +620,14 @@ private fun MapJourneyPreviewCard(
                     modifier = Modifier
                         .size(72.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(ObsidianElevated)
+                        .background(palette.elevated)
                         .border(1.dp, glassBorderBrush(topAlpha = 0.28f), RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (coverFile != null) {
+                    if (coverModel != null) {
                         AsyncImage(
                             model = ImageRequest.Builder(context)
-                                .data(coverFile)
+                                .data(coverModel)
                                 .crossfade(true)
                                 .build(),
                             contentDescription = journey.title,

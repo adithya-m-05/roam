@@ -8,6 +8,8 @@ import com.app.roam.data.model.JourneyCategory
 import com.app.roam.data.model.JourneySummary
 import com.app.roam.data.model.MediaItem
 import com.app.roam.data.model.MediaType
+import com.app.roam.data.settings.ImageQuality
+import com.app.roam.data.settings.MediaImportMode
 import com.app.roam.media.JourneyMediaStorage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -56,6 +58,8 @@ class RoamRepository(
     fun observeNotes(journeyId: String): Flow<List<JournalNote>> =
         dao.observeNotesForJourney(journeyId)
 
+    fun observeReferencedMediaCount(): Flow<Int> = dao.observeReferencedMediaCount()
+
     suspend fun createJourney(
         title: String,
         description: String,
@@ -78,7 +82,6 @@ class RoamRepository(
             isWishlist = isWishlist,
             createdAt = System.currentTimeMillis()
         )
-        // Ensure isolated scoped folder exists immediately
         mediaStorage.getJourneyDir(journey.id)
         dao.insertJourney(journey)
         return journey
@@ -116,7 +119,8 @@ class RoamRepository(
             caption = caption,
             latitude = latitude,
             longitude = longitude,
-            capturedAt = System.currentTimeMillis()
+            capturedAt = System.currentTimeMillis(),
+            isReferenced = false
         )
         dao.insertMediaItem(item)
 
@@ -129,20 +133,29 @@ class RoamRepository(
 
     suspend fun importMediaFromUris(
         journeyId: String,
-        uris: List<Uri>
+        uris: List<Uri>,
+        importMode: MediaImportMode,
+        imageQuality: ImageQuality
     ): Int {
         val imported = mutableListOf<MediaItem>()
+        val refOnly = importMode == MediaImportMode.REFERENCE
         for (uri in uris) {
-            val meta = mediaStorage.importMediaFromUri(journeyId, uri) ?: continue
+            val meta = mediaStorage.importMediaFromUri(
+                journeyId = journeyId,
+                uri = uri,
+                referenceOnly = refOnly,
+                imageQuality = imageQuality
+            ) ?: continue
             imported += MediaItem(
                 id = UUID.randomUUID().toString(),
                 journeyId = journeyId,
-                filePath = meta.file.absolutePath,
+                filePath = meta.pathOrUri,
                 type = meta.type,
                 caption = "",
                 latitude = meta.latitude,
                 longitude = meta.longitude,
-                capturedAt = meta.capturedAt
+                capturedAt = meta.capturedAt,
+                isReferenced = meta.isReferenced
             )
         }
         if (imported.isNotEmpty()) {
@@ -173,6 +186,38 @@ class RoamRepository(
         return imported.size
     }
 
+    /**
+     * Converts referenced Gallery URI items into isolated local copies inside their
+     * respective journey folders, updating cover paths if needed.
+     */
+    suspend fun promoteReferencedToLocal(
+        items: List<MediaItem>,
+        imageQuality: ImageQuality
+    ): Int {
+        var converted = 0
+        for (item in items) {
+            if (!item.isReferenced) continue
+            val localFile = mediaStorage.promoteReferencedToLocal(item, imageQuality) ?: continue
+            val updated = item.copy(
+                filePath = localFile.absolutePath,
+                isReferenced = false
+            )
+            dao.updateMediaItem(updated)
+
+            val journey = dao.getJourneyById(item.journeyId)
+            if (journey != null && journey.coverPhotoPath == item.filePath) {
+                dao.updateCoverPhoto(item.journeyId, localFile.absolutePath)
+            }
+            converted += 1
+        }
+        return converted
+    }
+
+    suspend fun promoteAllReferencedToLocal(imageQuality: ImageQuality): Int {
+        val referenced = dao.getAllReferencedMedia()
+        return promoteReferencedToLocal(referenced, imageQuality)
+    }
+
     suspend fun updateMediaCaption(mediaId: String, caption: String) {
         dao.updateMediaCaption(mediaId, caption.trim())
     }
@@ -188,7 +233,9 @@ class RoamRepository(
 
         items.forEach { item ->
             dao.deleteMediaItem(item)
-            mediaStorage.deleteMediaFile(item.filePath)
+            if (!item.isReferenced) {
+                mediaStorage.deleteMediaFile(item.filePath)
+            }
         }
 
         val journey = dao.getJourneyById(journeyId)
@@ -206,6 +253,13 @@ class RoamRepository(
             if (mediaStorage.saveMediaToGallery(item)) saved += 1
         }
         return saved
+    }
+
+    suspend fun exportAllToZip(outputUri: Uri): Boolean {
+        val journeys = dao.getAllJourneysSnapshot()
+        val media = dao.getAllMediaSnapshot()
+        val notes = dao.getAllNotesSnapshot()
+        return mediaStorage.exportBackupZip(outputUri, journeys, media, notes)
     }
 
     suspend fun addNote(journeyId: String, title: String, content: String) {

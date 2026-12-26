@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,8 @@ import com.app.roam.ui.home.HomeScreen
 import com.app.roam.ui.home.HomeViewModel
 import com.app.roam.ui.map.MapViewModel
 import com.app.roam.ui.map.RoamMapScreen
+import com.app.roam.ui.settings.SettingsScreen
+import com.app.roam.ui.settings.SettingsViewModel
 
 private val roamDockItems = listOf(
     DockItem(
@@ -97,9 +100,9 @@ fun RoamNavHost(
             navController = navController,
             startDestination = RoamDestination.Home.route,
             enterTransition = {
-                val isDetailPush = targetState.destination.route == RoamDestination.JourneyDetail.route
-                if (isDetailPush) {
-                    // Authentic iOS navigation push from right edge
+                val isPush = targetState.destination.route == RoamDestination.JourneyDetail.route ||
+                    targetState.destination.route == RoamDestination.Settings.route
+                if (isPush) {
                     slideInHorizontally(
                         animationSpec = tween(
                             durationMillis = RoamMotion.NavPushDurationMs,
@@ -108,7 +111,6 @@ fun RoamNavHost(
                         initialOffsetX = { it }
                     )
                 } else {
-                    // Calm iOS tab switch cross-fade + micro settle
                     fadeIn(tween(RoamMotion.TabFadeDurationMs, easing = RoamMotion.IosDeceleration)) +
                         scaleIn(
                             initialScale = 0.985f,
@@ -117,9 +119,9 @@ fun RoamNavHost(
                 }
             },
             exitTransition = {
-                val isDetailPush = targetState.destination.route == RoamDestination.JourneyDetail.route
-                if (isDetailPush) {
-                    // Underlying screen glides left with subtle depth dim
+                val isPush = targetState.destination.route == RoamDestination.JourneyDetail.route ||
+                    targetState.destination.route == RoamDestination.Settings.route
+                if (isPush) {
                     slideOutHorizontally(
                         animationSpec = tween(
                             durationMillis = RoamMotion.NavPushDurationMs,
@@ -135,8 +137,9 @@ fun RoamNavHost(
                 }
             },
             popEnterTransition = {
-                val isDetailPop = initialState.destination.route == RoamDestination.JourneyDetail.route
-                if (isDetailPop) {
+                val isPop = initialState.destination.route == RoamDestination.JourneyDetail.route ||
+                    initialState.destination.route == RoamDestination.Settings.route
+                if (isPop) {
                     slideInHorizontally(
                         animationSpec = tween(
                             durationMillis = RoamMotion.NavPopDurationMs,
@@ -152,8 +155,9 @@ fun RoamNavHost(
                 }
             },
             popExitTransition = {
-                val isDetailPop = initialState.destination.route == RoamDestination.JourneyDetail.route
-                if (isDetailPop) {
+                val isPop = initialState.destination.route == RoamDestination.JourneyDetail.route ||
+                    initialState.destination.route == RoamDestination.Settings.route
+                if (isPop) {
                     slideOutHorizontally(
                         animationSpec = tween(
                             durationMillis = RoamMotion.NavPopDurationMs,
@@ -168,13 +172,16 @@ fun RoamNavHost(
         ) {
             composable(RoamDestination.Home.route) {
                 val homeViewModel: HomeViewModel = viewModel(
-                    factory = HomeViewModel.Factory(container.repository)
+                    factory = HomeViewModel.Factory(container.repository, container.settingsRepository)
                 )
                 HomeScreen(
                     viewModel = homeViewModel,
                     locationHelper = container.locationHelper,
                     onOpenJourney = { journeyId ->
                         navController.navigate(RoamDestination.JourneyDetail.createRoute(journeyId))
+                    },
+                    onOpenSettings = {
+                        navController.navigate(RoamDestination.Settings.route)
                     }
                 )
             }
@@ -224,6 +231,19 @@ fun RoamNavHost(
                 )
             }
 
+            composable(RoamDestination.Settings.route) {
+                val settingsViewModel: SettingsViewModel = viewModel(
+                    factory = SettingsViewModel.Factory(
+                        container.settingsRepository,
+                        container.repository
+                    )
+                )
+                SettingsScreen(
+                    viewModel = settingsViewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
             composable(
                 route = RoamDestination.JourneyDetail.route,
                 arguments = listOf(
@@ -235,7 +255,8 @@ fun RoamNavHost(
                     factory = JourneyDetailViewModel.Factory(
                         journeyId = journeyId,
                         repository = container.repository,
-                        locationHelper = container.locationHelper
+                        locationHelper = container.locationHelper,
+                        settingsRepo = container.settingsRepository
                     )
                 )
                 JourneyDetailScreen(
